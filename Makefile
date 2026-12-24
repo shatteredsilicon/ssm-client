@@ -30,7 +30,7 @@ $(TARBALL_FILE):
 			GOTOOLCHAIN=local GO111MODULE=on go mod vendor || exit 1; \
 	done; \
 
-	tar --exclude-vcs -czf $(TARBALL_FILE) -C $(shell dirname $(CURDIR)) --transform s/^$(shell basename $(CURDIR))/ssm-client/ $(shell basename $(CURDIR))
+	tar --exclude-vcs -czhf $(TARBALL_FILE) -C $(shell dirname $(CURDIR)) --transform s/^$(shell basename $(CURDIR))/ssm-client/ $(shell basename $(CURDIR))
 
 .PHONY: srpm
 srpm: $(SRPM_FILE)
