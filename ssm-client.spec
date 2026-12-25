@@ -12,7 +12,7 @@ Vendor:         Shattered Silicon
 URL:            https://shatteredsilicon.net
 Source0:        ssm-client-%{version}-%{release}.tar.gz
 AutoReq:        no
-BuildRequires:  glibc-devel, glibc-static, golang >= 1.24, unzip, gzip, make, perl-ExtUtils-MakeMaker, git, systemd
+BuildRequires:  glibc-devel, glibc-static, golang >= 1.27.4, unzip, gzip, make, perl-ExtUtils-MakeMaker, git, systemd
 
 Requires: percona-toolkit, silicon-toolkit >= 1.7
 
@@ -36,32 +36,19 @@ as possible.
 mkdir -p %{_GOPATH}
 
 export GOPATH=%{_GOPATH}
-export GO111MODULE=off
 export CGO_ENABLED=0
 
-%{__mkdir_p} %{_GOPATH}/src/github.com/prometheus
-%{__mkdir_p} %{_GOPATH}/src/github.com/shatteredsilicon
 %{__mkdir_p} %{_GOPATH}/bin
 
-mv -fT submodules/qan-agent %{_GOPATH}/src/github.com/shatteredsilicon/qan-agent
-mv -fT submodules/node_exporter %{_GOPATH}/src/github.com/shatteredsilicon/node_exporter
-mv -fT submodules/mysqld_exporter %{_GOPATH}/src/github.com/shatteredsilicon/mysqld_exporter
-mv -fT submodules/mongodb_exporter %{_GOPATH}/src/github.com/shatteredsilicon/mongodb_exporter
-mv -fT submodules/postgres_exporter %{_GOPATH}/src/github.com/shatteredsilicon/postgres_exporter
-mv -fT submodules/proxysql_exporter %{_GOPATH}/src/github.com/shatteredsilicon/proxysql_exporter
-mv -fT submodules/mt-agent %{_GOPATH}/src/github.com/shatteredsilicon/mt-agent
-mv -fT submodules/tool-agent %{_GOPATH}/src/github.com/shatteredsilicon/tool-agent
-ln -s %{_builddir}/%{name} %{_GOPATH}/src/github.com/shatteredsilicon/ssm-client
-
-go install -ldflags="-s -w" github.com/shatteredsilicon/node_exporter
-go install -ldflags="-s -w" github.com/shatteredsilicon/postgres_exporter/cmd/postgres_exporter
-go install -ldflags="-s -w" github.com/shatteredsilicon/mongodb_exporter
-go install -ldflags="-s -w" github.com/shatteredsilicon/proxysql_exporter
-go install -ldflags="-s -w" github.com/shatteredsilicon/mysqld_exporter
-go install -ldflags="-s -w -X 'main.DefaultTuningFile=/etc/my.cnf.d/conf.d/zz-ssm-tuning.cnf'" github.com/shatteredsilicon/mt-agent/cmd/mt-agent
-go install -ldflags="-s -w" github.com/shatteredsilicon/tool-agent/cmd/tool-agent
-CGO_ENABLED=1 go install -buildvcs=false -tags netgo,osusergo -ldflags="-s -w -linkmode 'external' -extldflags '-static'" github.com/shatteredsilicon/qan-agent/bin/...
-go install -ldflags="-s -w -X 'github.com/shatteredsilicon/ssm-client/ssm.Version=%{version}-%{release}'" github.com/shatteredsilicon/ssm-client
+pushd submodules/node_exporter && GOTOOLCHAIN=local go install -ldflags="-s -w" . && popd
+pushd submodules/postgres_exporter && GOTOOLCHAIN=local go install -ldflags="-s -w" ./cmd/postgres_exporter && popd
+pushd submodules/proxysql_exporter && GOTOOLCHAIN=local go install -ldflags="-s -w" . && popd
+pushd submodules/mongodb_exporter && GOTOOLCHAIN=local go install -ldflags="-s -w" . && popd
+pushd submodules/mysqld_exporter && GOTOOLCHAIN=local go install -ldflags="-s -w" . && popd
+pushd submodules/mt-agent && GOTOOLCHAIN=local go install -ldflags="-s -w -X 'main.DefaultTuningFile=/etc/my.cnf.d/conf.d/zz-ssm-tuning.cnf'" ./cmd/mt-agent && popd
+pushd submodules/tool-agent && GOTOOLCHAIN=local go install -ldflags="-s -w" ./cmd/tool-agent && popd
+pushd submodules/qan-agent && GOTOOLCHAIN=local CGO_ENABLED=1 go install -buildvcs=false -tags netgo,osusergo -ldflags="-s -w -linkmode 'external' -extldflags '-static'" ./bin/... && popd
+GOTOOLCHAIN=local go install -ldflags="-s -w -X 'github.com/shatteredsilicon/ssm-client/ssm.Version=%{version}-%{release}'" .
 
 strip %{_GOPATH}/bin/* || true
 
@@ -83,13 +70,13 @@ install -m 0755 %{_GOPATH}/bin/ssm-qan-agent $RPM_BUILD_ROOT/opt/ss/qan-agent/bi
 install -m 0755 %{_GOPATH}/bin/ssm-qan-agent-installer $RPM_BUILD_ROOT/opt/ss/qan-agent/bin/
 install -m 0755 %{_GOPATH}/bin/mt-agent $RPM_BUILD_ROOT/opt/ss/ssm-client/
 install -m 0755 %{_GOPATH}/bin/tool-agent $RPM_BUILD_ROOT/opt/ss/tool-agent/
-install -m 0644 %{_GOPATH}/src/github.com/shatteredsilicon/mysqld_exporter/queries-mysqld.yml $RPM_BUILD_ROOT/opt/ss/ssm-client
-install -m 0755 %{_GOPATH}/src/github.com/shatteredsilicon/node_exporter/example.prom $RPM_BUILD_ROOT/opt/ss/ssm-client/textfile-collector/
-install -m 0600 %{_GOPATH}/src/github.com/shatteredsilicon/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,mt-agent}/support-files/config/*.conf $RPM_BUILD_ROOT/opt/ss/ssm-client/
-install -m 0640 %{_GOPATH}/src/github.com/shatteredsilicon/tool-agent/support-files/config/*.conf $RPM_BUILD_ROOT/opt/ss/tool-agent/
-install -m 0644 %{_GOPATH}/src/github.com/shatteredsilicon/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,qan-agent}/ssm-*.service $RPM_BUILD_ROOT/lib/systemd/system/
-install -m 0644 %{_GOPATH}/src/github.com/shatteredsilicon/{mt-agent,tool-agent}/support-files/systemd/ssm-*.service $RPM_BUILD_ROOT/lib/systemd/system/
-install -m 0644 %{_GOPATH}/src/github.com/shatteredsilicon/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,qan-agent,mt-agent,tool-agent}/support-files/rsyslog.d/* $RPM_BUILD_ROOT/etc/rsyslog.d/
+install -m 0644 submodules/mysqld_exporter/queries-mysqld.yml $RPM_BUILD_ROOT/opt/ss/ssm-client
+install -m 0755 submodules/node_exporter/example.prom $RPM_BUILD_ROOT/opt/ss/ssm-client/textfile-collector/
+install -m 0600 submodules/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,mt-agent}/support-files/config/*.conf $RPM_BUILD_ROOT/opt/ss/ssm-client/
+install -m 0640 submodules/tool-agent/support-files/config/*.conf $RPM_BUILD_ROOT/opt/ss/tool-agent/
+install -m 0644 submodules/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,qan-agent}/ssm-*.service $RPM_BUILD_ROOT/lib/systemd/system/
+install -m 0644 submodules/{mt-agent,tool-agent}/support-files/systemd/ssm-*.service $RPM_BUILD_ROOT/lib/systemd/system/
+install -m 0644 submodules/{node_exporter,mysqld_exporter,mongodb_exporter,postgres_exporter,proxysql_exporter,qan-agent,mt-agent,tool-agent}/support-files/rsyslog.d/* $RPM_BUILD_ROOT/etc/rsyslog.d/
 
 %clean
 rm -rf $RPM_BUILD_ROOT
